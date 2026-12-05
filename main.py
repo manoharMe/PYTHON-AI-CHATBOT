@@ -1,4 +1,6 @@
+
 import os
+from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.staticfiles import StaticFiles
@@ -8,44 +10,44 @@ from dotenv import load_dotenv
 from google import genai
 
 
-# Load environment variables from .env file
-load_dotenv()
+# Get project directory
+BASE_DIR = Path(__file__).resolve().parent
 
+# Load environment variables
+load_dotenv(BASE_DIR / ".env")
 
 # Get Gemini API key
 api_key = os.getenv("GEMINI_API_KEY")
 
-
-# Check whether API key is available
 if not api_key:
-    raise ValueError("GEMINI_API_KEY is missing from .env file")
-
+    raise ValueError("GEMINI_API_KEY is missing")
 
 # Create Gemini client
 client = genai.Client(api_key=api_key)
 
-
 # Create FastAPI application
 app = FastAPI()
 
+# Static files configuration
+app.mount(
+    "/static",
+    StaticFiles(directory=str(BASE_DIR / "static")),
+    name="static"
+)
 
-# Connect static folder
-app.mount("/static", StaticFiles(directory="static"), name="static")
+# Templates configuration
+templates = Jinja2Templates(
+    directory=str(BASE_DIR / "templates")
+)
 
 
-# Configure templates folder
-templates = Jinja2Templates(directory="templates")
-
-
-# Define the structure of the user's message
 class ChatRequest(BaseModel):
     message: str
 
 
-# Home route - Display HTML page
+# Home route
 @app.get("/")
 def home(request: Request):
-
     return templates.TemplateResponse(
         request=request,
         name="index.html",
@@ -56,22 +58,18 @@ def home(request: Request):
 # Test Gemini connection
 @app.get("/test-gemini")
 def test_gemini():
-
     response = client.models.generate_content(
         model="gemini-3.5-flash-lite",
         contents="Say hello in one sentence"
     )
-
     return {"response": response.text}
 
 
-# Dynamic Chat API
+# Chat API
 @app.post("/chat")
 def chat(request: ChatRequest):
-
     response = client.models.generate_content(
         model="gemini-3.5-flash-lite",
         contents=request.message
     )
-
     return {"response": response.text}
